@@ -23,17 +23,35 @@ prev_time = time.time()
 
 frame_count = 0
 
+GRID_ROWS = 3
+GRID_COLS = 3
+
 while True:
+
+    ret, frame = cap.read()
+
+    if not ret:
+        break
 
     frame_count += 1
 
     if frame_count % 2 != 0:
         continue
 
-    ret, frame = cap.read()
+    frame = cv2.resize(
+        frame,
+        (960, 540)
+    )
 
-    if not ret:
-        break
+    height, width = frame.shape[:2]
+
+    density_grid = [
+        [0 for _ in range(GRID_COLS)]
+        for _ in range(GRID_ROWS)
+    ]
+
+    cell_width = width // GRID_COLS
+    cell_height = height // GRID_ROWS
 
     results = model(
         frame,
@@ -64,9 +82,22 @@ while True:
                 center_x = (x1 + x2) // 2
                 center_y = (y1 + y2) // 2
 
-                print(
-                    f"Center: ({center_x}, {center_y})"
+                # print(
+                #     f"Center: ({center_x}, {center_y})"
+                # )
+
+                cell_x = int(
+                    center_x / width * GRID_COLS
                 )
+
+                cell_y = int(
+                    center_y / height * GRID_ROWS
+                )
+
+                cell_x = min(cell_x, GRID_COLS - 1)
+                cell_y = min(cell_y, GRID_ROWS - 1)
+
+                density_grid[cell_y][cell_x] += 1
 
                 confidence = float(box.conf[0])
 
@@ -96,10 +127,30 @@ while True:
                     2
                 )
 
+    for i in range(1, GRID_COLS):
+
+        cv2.line(
+            frame,
+            (i * cell_width, 0),
+            (i * cell_width, height),
+            (255, 255, 0),
+            2
+        )
+
+    for i in range(1, GRID_ROWS):
+
+        cv2.line(
+            frame,
+            (0, i * cell_height),
+            (width, i * cell_height),
+            (255, 255, 0),
+            2
+        )
+
     cv2.putText(
         frame,
         f"People Count: {people_count}",
-        (20, 60),
+        (20, 40),
         cv2.FONT_HERSHEY_SIMPLEX,
         1,
         (0, 0, 255),
@@ -110,6 +161,11 @@ while True:
         frame,
         (1280, 720)
     )
+
+    print("\nDensity Grid:")
+
+    for row in density_grid:
+        print(row)
 
     current_time = time.time()
 
