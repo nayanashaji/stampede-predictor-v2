@@ -61,8 +61,11 @@ while True:
                     box.xyxy[0]
                 )
 
+                center_x = (x1 + x2) // 2
+                center_y = (y1 + y2) // 2
+
                 print(
-                    f"x1={x1}, y1={y1}, x2={x2}, y2={y2}"
+                    f"Center: ({center_x}, {center_y})"
                 )
 
                 confidence = float(box.conf[0])
@@ -73,6 +76,14 @@ while True:
                     (x2, y2),
                     (0, 255, 0),
                     2
+                )
+
+                cv2.circle(
+                    frame,
+                    (center_x, center_y),
+                    5,
+                    (0, 0, 255),
+                    -1
                 )
 
                 cv2.putText(
