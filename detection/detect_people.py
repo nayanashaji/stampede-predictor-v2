@@ -147,6 +147,51 @@ while True:
             2
         )
 
+    for row in range(GRID_ROWS):
+
+        for col in range(GRID_COLS):
+
+            text = str(density_grid[row][col])
+
+            x = col * cell_width + cell_width // 2 - 10
+            y = row * cell_height + cell_height // 2
+
+            cv2.putText(
+                frame,
+                text,
+                (x, y),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                1,
+                (255, 0, 255),
+                2
+            )
+
+    risk_grid = []
+
+    for row in density_grid:
+
+        risk_row = []
+
+        for count in row:
+
+            if count <= 1:
+                risk = "LOW"
+
+            elif count <= 3:
+                risk = "MEDIUM"
+
+            else:
+                risk = "HIGH"
+
+            risk_row.append(risk)
+
+        risk_grid.append(risk_row)
+
+    print()
+
+    for row in risk_grid:
+        print(row)
+
     cv2.putText(
         frame,
         f"People Count: {people_count}",
@@ -161,11 +206,6 @@ while True:
         frame,
         (1280, 720)
     )
-
-    print("\nDensity Grid:")
-
-    for row in density_grid:
-        print(row)
 
     current_time = time.time()
 
