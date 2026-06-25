@@ -26,6 +26,8 @@ frame_count = 0
 GRID_ROWS = 3
 GRID_COLS = 3
 
+previous_density_grid = None
+
 while True:
 
     ret, frame = cap.read()
@@ -192,6 +194,24 @@ while True:
     for row in risk_grid:
         print(row)
 
+    if previous_density_grid is not None:
+
+        print("\nDensity Change")
+
+        for row in range(GRID_ROWS):
+
+            for col in range(GRID_COLS):
+
+                change = (
+                    density_grid[row][col]
+                    -
+                    previous_density_grid[row][col]
+                )
+
+                print(
+                    f"Cell ({row},{col}) : {change:+}"
+                )
+
     cv2.putText(
         frame,
         f"People Count: {people_count}",
@@ -222,6 +242,11 @@ while True:
         (255, 0, 0),
         2
     )
+
+    previous_density_grid = [
+        row.copy()
+        for row in density_grid
+    ]
 
     cv2.imshow(
         "Stampede System - Detection",
