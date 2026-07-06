@@ -1,9 +1,19 @@
-from ultralytics import YOLO
+from detection.detector import PersonDetector
+from analytics.density import DensityAnalyzer
+from config import (
+    GRID_ROWS,
+    GRID_COLS
+)
 import cv2
 import time
 
-# Load pretrained YOLO model
-model = YOLO("yolov8s.pt")
+
+detector = PersonDetector()
+
+density = DensityAnalyzer(
+    rows=GRID_ROWS,
+    cols=GRID_COLS
+)
 
 # Open webcam
 cap = cv2.VideoCapture("videos/crowd.mp4")
@@ -22,9 +32,6 @@ cv2.resizeWindow(
 prev_time = time.time()
 
 frame_count = 0
-
-GRID_ROWS = 3
-GRID_COLS = 3
 
 previous_density_grid = None
 
@@ -47,89 +54,48 @@ while True:
 
     height, width = frame.shape[:2]
 
-    density_grid = [
-        [0 for _ in range(GRID_COLS)]
-        for _ in range(GRID_ROWS)
-    ]
+    results = detector.detect(frame)
 
-    cell_width = width // GRID_COLS
-    cell_height = height // GRID_ROWS
+    density_grid = density.calculate(
+        detections,
+        width,
+        height
+    )
 
-    results = model(
-        frame,
-        conf=0.25,
-        imgsz=640,
-        verbose=False
+    people_count = len(detections)
+
+    cell_width = width // density.cols
+    cell_height = height // density.rows
+
+    for detection in detections:
+
+        cv2.rectangle(
+            frame,
+            (detection.x1, detection.y1),
+            (detection.x2, detection.y2),
+            (0, 255, 0),
+            2
         )
 
-    people_count = 0
+        cv2.circle(
+            frame,
+            (detection.center_x, detection.center_y),
+            5,
+            (0, 0, 255),
+            -1
+        )
 
-    for result in results:
+        cv2.putText(
+            frame,
+            f"Person {detection.confidence:.2f}",
+            (detection.x1, detection.y1 - 10),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.5,
+            (0, 255, 0),
+            2
+        )
 
-        boxes = result.boxes
-
-        for box in boxes:
-
-            class_id = int(box.cls[0])
-
-            if class_id == 0:
-
-                people_count += 1
-
-                x1, y1, x2, y2 = map(
-                    int,
-                    box.xyxy[0]
-                )
-
-                center_x = (x1 + x2) // 2
-                center_y = (y1 + y2) // 2
-
-                # print(
-                #     f"Center: ({center_x}, {center_y})"
-                # )
-
-                cell_x = int(
-                    center_x / width * GRID_COLS
-                )
-
-                cell_y = int(
-                    center_y / height * GRID_ROWS
-                )
-
-                cell_x = min(cell_x, GRID_COLS - 1)
-                cell_y = min(cell_y, GRID_ROWS - 1)
-
-                density_grid[cell_y][cell_x] += 1
-
-                confidence = float(box.conf[0])
-
-                cv2.rectangle(
-                    frame,
-                    (x1, y1),
-                    (x2, y2),
-                    (0, 255, 0),
-                    2
-                )
-
-                cv2.circle(
-                    frame,
-                    (center_x, center_y),
-                    5,
-                    (0, 0, 255),
-                    -1
-                )
-
-                cv2.putText(
-                    frame,
-                    f"Person {confidence:.2f}",
-                    (x1, y1 - 10),
-                    cv2.FONT_HERSHEY_SIMPLEX,
-                    0.5,
-                    (0, 255, 0),
-                    2
-                )
-
-    for i in range(1, GRID_COLS):
+    for i in range(1, density.cols):
 
         cv2.line(
             frame,
@@ -139,7 +105,7 @@ while True:
             2
         )
 
-    for i in range(1, GRID_ROWS):
+    for i in range(1, density.rows):
 
         cv2.line(
             frame,
@@ -149,9 +115,9 @@ while True:
             2
         )
 
-    for row in range(GRID_ROWS):
+    for row in range(density.rows):
 
-        for col in range(GRID_COLS):
+        for col in range(density.cols):
 
             text = str(density_grid[row][col])
 
@@ -198,9 +164,9 @@ while True:
 
         print("\nDensity Change")
 
-        for row in range(GRID_ROWS):
+        for row in range(density.rows):
 
-            for col in range(GRID_COLS):
+            for col in range(density.cols):
 
                 change = (
                     density_grid[row][col]
@@ -208,8 +174,17 @@ while True:
                     previous_density_grid[row][col]
                 )
 
+                if change > 1:
+                    trend = "RISING"
+
+                elif change < 0:
+                    trend = "DECREASING"
+
+                else:
+                    trend = "STABLE"
+
                 print(
-                    f"Cell ({row},{col}) : {change:+}"
+                    f"Cell ({row},{col}) -> {trend}"
                 )
 
     cv2.putText(
